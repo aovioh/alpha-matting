@@ -40,7 +40,7 @@ def write(path,value):
     path.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 
 
-def binary_image(path,mask):Image.fromarray(mask.astype(np.uint8)*255).save(path,optimize=True)
+def binary_image(path,mask):Image.fromarray(mask.astype(np.uint8)*255).save(path,compress_level=1)
 
 
 def point_mask_value(mask,points):
@@ -104,16 +104,22 @@ def inference_slot(root):
     """Limit heavy inference across up to eight planning workers to one process."""
     folder=root/'.runtime';folder.mkdir(exist_ok=True);lock=folder/'mobilesam-inference.lock'
     token=uuid.uuid4().hex;deadline=time.monotonic()+180
+    # On Windows the kernel removes this name even if a batch worker crashes.
+    flags=os.O_CREAT|os.O_EXCL|os.O_WRONLY|getattr(os,'O_TEMPORARY',0)
     while True:
         try:
-            with lock.open('x',encoding='utf-8') as f:json.dump({'pid':os.getpid(),'token':token},f)
+            fd=os.open(lock,flags,0o600)
             break
-        except FileExistsError:
+        except (FileExistsError,PermissionError):
             if time.monotonic()>deadline:raise ValueError('MobileSAM inference slot busy/stale. Coordinator must check the owning PID; do not spawn extra model copies.')
             time.sleep(.15)
-    try:yield
+    try:
+        os.write(fd,json.dumps({'pid':os.getpid(),'token':token}).encode('ascii'))
+        yield
     finally:
-        if lock.exists() and json.loads(lock.read_text(encoding='utf-8')).get('token')==token:lock.unlink()
+        os.close(fd)
+        if not getattr(os,'O_TEMPORARY',0) and lock.exists() and json.loads(lock.read_text(encoding='utf-8')).get('token')==token:
+            lock.unlink()
 
 
 SAM_CACHE_SCHEMA=1
@@ -177,38 +183,71 @@ def save_sam_prediction(path,context,masks,scores):
         if temporary.exists():temporary.unlink()
 
 
-def infer_mobile_targets(rgb,plan,run,root,manifest,pending):
-    """Load one model only if at least one region prompt lacks valid evidence."""
+def load_mobile_predictor(root):
     from bootstrap import dependencies
-    root=dependencies()
+    dependencies()
+    import torch
+    torch.set_num_threads(4)
+    sys.path.insert(0,str(root/'vendor/MobileSAM'))
+    from mobile_sam import sam_model_registry,SamPredictor
+    model=sam_model_registry['vit_t'](checkpoint=None)
+    model.load_state_dict(torch.load(root/'vendor/MobileSAM/weights/mobile_sam.pt',map_location='cpu',weights_only=True))
+    return SamPredictor(model.eval().to('cpu'))
+
+
+def predict_mobile_targets(predictor,rgb,plan,run,manifest,pending):
+    import torch
+    predictor.reset_image()
+    cache=run/'model_cache';cache.mkdir(exist_ok=True)
+    key=hashlib.sha256((plan['source_sha256']+manifest['checkpoint_sha256']).encode()).hexdigest()
+    path=cache/(key+'.pt')
+    with torch.inference_mode():
+        if path.exists():
+            state=torch.load(path,map_location='cpu',weights_only=True)
+            if state['source_sha256']!=plan['source_sha256']:raise ValueError('Embedding source mismatch.')
+            predictor.features=state['features'];predictor.original_size=tuple(state['original_size']);predictor.input_size=tuple(state['input_size']);predictor.is_image_set=True
+        else:
+            predictor.set_image(rgb)
+            torch.save({'source_sha256':plan['source_sha256'],'features':predictor.features.cpu(),
+                        'original_size':list(predictor.original_size),'input_size':list(predictor.input_size)},path)
+        for region,index,target,context,cache_path in pending:
+            positive=target['positive'];negative=target['negative']+plan['background'].get('known_points',[])
+            coords=np.array(positive+negative) if positive or negative else None
+            labels=np.array([1]*len(positive)+[0]*len(negative)) if coords is not None else None
+            masks,scores,_=predictor.predict(box=np.asarray(target['box']) if 'box' in target else None,
+                point_coords=coords,point_labels=labels,multimask_output=True)
+            save_sam_prediction(cache_path,context,masks,scores)
+
+
+def infer_mobile_targets(rgb,plan,run,root,manifest,pending):
+    """Keep raw predictions local and always run candidate QA in the caller."""
+    if (run/'sam-batch.json').is_file():
+        from sam_batch import submit
+        timing=submit(run,plan,pending)
+        if timing is not None:
+            write(run/'sam-last-timing.json',timing)
+            return
+    wait_start=time.perf_counter()
     with inference_slot(root):
-        import torch
-        torch.set_num_threads(4)
-        sys.path.insert(0,str(root/'vendor/MobileSAM'))
-        from mobile_sam import sam_model_registry,SamPredictor
-        model=sam_model_registry['vit_t'](checkpoint=None)
-        model.load_state_dict(torch.load(root/'vendor/MobileSAM/weights/mobile_sam.pt',map_location='cpu',weights_only=True))
-        model.eval().to('cpu');predictor=SamPredictor(model)
-        cache=run/'model_cache';cache.mkdir(exist_ok=True)
-        key=hashlib.sha256((plan['source_sha256']+manifest['checkpoint_sha256']).encode()).hexdigest()
-        path=cache/(key+'.pt')
-        with torch.inference_mode():
-            if path.exists():
-                state=torch.load(path,map_location='cpu',weights_only=True)
-                if state['source_sha256']!=plan['source_sha256']:raise ValueError('Embedding source mismatch.')
-                predictor.features=state['features'];predictor.original_size=tuple(state['original_size']);predictor.input_size=tuple(state['input_size']);predictor.is_image_set=True
-            else:
-                predictor.set_image(rgb)
-                torch.save({'source_sha256':plan['source_sha256'],'features':predictor.features.cpu(),
-                            'original_size':list(predictor.original_size),'input_size':list(predictor.input_size)},path)
-            for region,index,target,context,cache_path in pending:
-                positive=target['positive'];negative=target['negative']+plan['background'].get('known_points',[])
-                coords=np.array(positive+negative) if positive or negative else None
-                labels=np.array([1]*len(positive)+[0]*len(negative)) if coords is not None else None
-                masks,scores,_=predictor.predict(box=np.asarray(target['box']) if 'box' in target else None,
-                    point_coords=coords,point_labels=labels,multimask_output=True)
-                save_sam_prediction(cache_path,context,masks,scores)
-        del predictor,model;gc.collect()
+        acquired=time.perf_counter()
+        predictor=load_mobile_predictor(root)
+        loaded=time.perf_counter()
+        predict_mobile_targets(predictor,rgb,plan,run,manifest,pending)
+        del predictor;gc.collect()
+    write(run/'sam-last-timing.json',{'queue_seconds':round(acquired-wait_start,3),
+          'import_load_seconds':round(loaded-acquired,3),'predict_cache_seconds':round(time.perf_counter()-loaded,3),
+          'uncached_targets':len(pending),'execution':'one_shot'})
+
+
+def filled_object(mask):
+    """Filling outside an object's bounding box can only return background."""
+    box = Image.fromarray(mask).getbbox()
+    if box is None:
+        return mask.copy()
+    x0,y0,x1,y1 = box
+    result = mask.copy()
+    result[y0:y1,x0:x1] = nd.binary_fill_holes(mask[y0:y1,x0:x1])
+    return result
 
 
 def mobile_regions(rgb,plan,run):
@@ -240,7 +279,7 @@ def mobile_regions(rgb,plan,run):
             masks,scores=cached
             candidates=[]
             for i,raw in enumerate(masks):
-                mask=nd.binary_fill_holes(raw) if region['selector'].get('fill_holes',False) else raw.copy()
+                mask=filled_object(raw) if region['selector'].get('fill_holes',False) else raw.copy()
                 area=float(mask.mean());valid=area>region['selector'].get('min_fraction',.00001) and area<region['selector'].get('max_fraction',.93)
                 positive_ok=all(point_mask_value(mask,positive))
                 negative_ok=not any(point_mask_value(mask,negative))
@@ -257,19 +296,26 @@ def mobile_regions(rgb,plan,run):
                 reports[region['id']]={'error':'No candidate passes point/area/background/box constraints. Refine this target with explicit positive/negative points.', 'candidates':candidates}
                 break
             chosen=max(feasible,key=lambda c:c['ranking']);mask=masks[chosen['index']]
-            if region['selector'].get('fill_holes',False):mask=nd.binary_fill_holes(mask)
+            if region['selector'].get('fill_holes',False):mask=filled_object(mask)
             if region['selector'].get('refine_outline')=='contrast_component':
                 # SAM supplies the semantic search domain; source contrast
                 # supplies the actual CT/skull outline at original pixels.
-                contrast=np.max(abs(rgb.astype(np.float32)-np.asarray(plan['background']['rgb'])),axis=2)
-                domain=nd.binary_dilation(mask,iterations=3)
-                if 'box' in target:
-                    bmask=np.zeros(mask.shape,bool);x0,y0,x1,y1=map(int,target['box']);bmask[y0:y1,x0:x1]=True;domain&=bmask
+                # Limit labeling to the target box, with a halo for dilation.
+                # This preserves neighbors just outside the box used by the full-frame operation.
+                h,w=mask.shape
+                x0,y0,x1,y1=map(int,target.get('box',(0,0,w,h)))
+                x0,x1=np.clip([x0,x1],0,w); y0,y1=np.clip([y0,y1],0,h)
+                left,top=max(0,x0-3),max(0,y0-3)
+                padded=mask[top:min(h,y1+3),left:min(w,x1+3)]
+                domain=nd.binary_dilation(padded,iterations=3)[y0-top:y1-top,x0-left:x1-left]
+                local=mask[y0:y1,x0:x1]
+                contrast=np.max(abs(rgb[y0:y1,x0:x1].astype(np.float32)-np.asarray(plan['background']['rgb'])),axis=2)
                 labels_cc,n=nd.label((contrast>region['selector'].get('contrast_threshold',30))&domain)
-                overlap=np.bincount(labels_cc[mask].ravel(),minlength=n+1);overlap[0]=0
+                overlap=np.bincount(labels_cc[local].ravel(),minlength=n+1);overlap[0]=0
                 if not overlap.any():
                     reports[region['id']]={'error':'No contrast component inside the SAM object; do not manufacture a convex hull.'};break
-                component=labels_cc==int(overlap.argmax());mask=nd.binary_fill_holes(component)
+                mask=np.zeros_like(mask)
+                mask[y0:y1,x0:x1]=nd.binary_fill_holes(labels_cc==int(overlap.argmax()))
                 if not all(point_mask_value(mask,positive)) or any(point_mask_value(mask,negative)):
                     reports[region['id']]={'error':'Contrast refinement lost foreground points or crossed background points.'};break
             # Different targets must correspond to distinct object regions.
@@ -388,7 +434,7 @@ def cached_evidence_png(path,array):
     if path.exists():return
     temporary=path.with_name(path.stem+'.p'+uuid.uuid4().hex[:8]+'.png')
     try:
-        Image.fromarray(array).save(temporary,optimize=True)
+        Image.fromarray(array).save(temporary,compress_level=1)
         # A complete file replaces its temporary name atomically. Layer caches
         # are owned by one image worker; no revision reader sees partial bytes.
         os.replace(temporary,path)
@@ -477,7 +523,7 @@ def render(source,run,plan_path,output_name):
                 core=np.zeros(old_alpha.shape,bool);support=m.copy();regional_warnings=[];matting_stats=None
                 if kind=='fur':
                     if region.get('edge'):
-                        raise ValueError('Fur uses matting settings, not the hard-edge width/outward fields. See references/fur_matting.md.')
+                        raise ValueError('Fur uses matting settings, not the hard-edge width/outward fields. See references/diagnosis.md (fur matting).')
                     patch,core,support,matting_stats=fur_matte(rgb,old_alpha,m,bg,region.get('matting',{}))
                     if any(not level['converged'] for level in matting_stats['levels']):
                         regional_warnings.append(identifier+': fur solver reached its iteration cap; inspect residuals and light/color edge details before approval.')
@@ -510,7 +556,7 @@ def render(source,run,plan_path,output_name):
                 elif kind=='remove':
                     patch=np.zeros((*old_alpha.shape,4),np.uint8)
                     if not region.get('reason'):raise ValueError('Explicit remove needs a VL semantic reason.')
-                layer.mkdir();Image.fromarray(patch).save(layer/'patch.png',optimize=True)
+                layer.mkdir();Image.fromarray(patch).save(layer/'patch.png',compress_level=1)
                 np.savez_compressed(layer/'state.npz',core=core,support=support,mask=m)
                 write(layer/'warnings.json',regional_warnings);warnings.extend(regional_warnings)
                 if matting_stats is not None:write(layer/'matting.json',matting_stats)
@@ -546,7 +592,7 @@ def render(source,run,plan_path,output_name):
             if old and old.get('core_pixels',0)>0 and stat['core_pixels']>0:
                 ratio=stat['core_pixels']/old['core_pixels']
                 if not .65<=ratio<=1.5:errors.append({'region':identifier,'error':'Confident-core area changed implausibly; inspect/resolve semantic selection before publication.','area_ratio':ratio})
-    Image.fromarray(result).save(out/'subject.png',optimize=True);Image.fromarray(result[...,3]).save(out/'alpha.png',optimize=True)
+    Image.fromarray(result).save(out/'subject.png',compress_level=1);Image.fromarray(result[...,3]).save(out/'alpha.png',compress_level=1)
     color_engine.inspection_images(rgb,result,out,plan.get('detail_crop'))
     overlay=rgb.astype(np.float32)
     for i,identifier in enumerate(regions_report):
@@ -569,6 +615,7 @@ def review(source,run,revision,review_path):
     evidence=json.loads(review_path.read_text(encoding='utf-8'));report=json.loads((folder/'pipeline_report.json').read_text(encoding='utf-8'))
     if evidence.get('decision') not in ('pass','revise','blocked'):raise ValueError('VL decision must be pass/revise/blocked.')
     required={'light','dark','color','alpha','region_overlay','edge_detail'}
+    if report.get('pocket_fixes') and evidence.get('decision')=='pass':required.add('pocket_edges')
     if not required.issubset(set(evidence.get('viewed',[]))):raise ValueError('Actual VL review must cover all composites, alpha, overlay and enlarged edge detail.')
     if not evidence.get('notes'):raise ValueError('Record a concrete visual observation, not a bare pass flag.')
     if evidence.get('candidate_sha256')!=digest(folder/'subject.png'):raise ValueError('Review must name the exact candidate hash.')

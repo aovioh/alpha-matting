@@ -60,8 +60,7 @@ class WorkflowTest(unittest.TestCase):
             flow.finish(self.run)
         with self.assertRaises(ValueError):
             flow.review(self.run, 'pass', 'viewed', ['light'], [])
-        flow.review(self.run, 'pass', 'Ivory preserved; counter transparent; red edge no black fringe.', flow.REVIEW_VIEWS, [])
-        result = flow.finish(self.run)
+        result = flow.decide(self.run, 'v1', 'pass', 'Ivory preserved; counter transparent; red edge no black fringe.', flow.REVIEW_VIEWS, [])
         self.assertTrue(Path(result['output']).exists())
         self.assertTrue(result['source_unchanged'])
         self.assertFalse(self.run.exists())
@@ -88,7 +87,7 @@ class WorkflowTest(unittest.TestCase):
         flow.review(self.run, 'revise', 'One measured base adjustment.', flow.REVIEW_VIEWS, ['base'])
         # Simulates a solver error after the owned attempt directory was created.
         original = flow.render_basic
-        def fail_after_mkdir(source, run, plan, revision):
+        def fail_after_mkdir(source, run, plan, revision, *, flat_board=False):
             (run/revision).mkdir()
             raise ValueError('controlled rendering failure')
         with patch('workflow.render_basic', side_effect=fail_after_mkdir):
@@ -144,6 +143,22 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(flow.action_profile(['process','--run',str(self.run),'--recipe','recipe.json']), 'layered')
         flow.write(self.run/'recipe.json', self.recipe())
         self.assertEqual(flow.action_profile(['process','--run',str(self.run),'--recipe','recipe.json']), 'basic')
+
+    def test_numbered_box_is_a_proposal_and_decide_checks_revision(self):
+        brief = flow.inspect(self.run)
+        key,box = next(iter(brief['suggested_boxes'].items()))
+        plan = flow.compile_plan(self.source,self.run,dict(profile='subject',reason='Viewed interior',
+                                regions=[{'id':'part','box_id':key}]))
+        self.assertEqual(plan['regions'][0]['selector']['targets'][0]['box'],box)
+        flow.process(self.run,self.recipe(),True)
+        with self.assertRaises(ValueError):
+            flow.decide(self.run,'v2','pass','viewed',flow.REVIEW_VIEWS,[])
+        result = flow.decide(self.run,'v1','pass','viewed',flow.REVIEW_VIEWS,[],worker=True)
+        self.assertEqual(result['next'],'finish')
+        self.assertTrue(self.run.exists())
+        result = flow.finish(self.run)
+        self.assertIn('evidence_seconds',result['revision_timings']['v1'])
+        self.assertGreater(result['scratch_bytes_before_cleanup'],0)
 
     def test_interrupted_inspect_can_resume(self):
         (self.run/'analysis').mkdir()

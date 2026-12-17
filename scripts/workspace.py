@@ -84,7 +84,8 @@ def prepare(source: Path, candidate_only: bool = False) -> dict:
     scripts.mkdir()
     # Fixed skill resources remain installed. Copies and any per-image edits live
     # entirely in the assigned run so parallel agents never patch shared code.
-    for name in ("extract.py", "workspace.py", "bootstrap.py", "runtime_manager.py", "layers.py", "fur_matte.py", "workflow.py"):
+    for name in ("extract.py", "workspace.py", "bootstrap.py", "runtime_manager.py", "layers.py", "fur_matte.py", "workflow.py",
+                 "batch_flat.py", "sam_batch.py", "pockets.py"):
         shutil.copy2(Path(__file__).resolve().parent / name, scripts / name)
     runtime_temp = run / "runtime-temp"
     runtime_temp.mkdir()
@@ -216,6 +217,8 @@ def publish(source: Path, run: Path, candidate: Path, reviewed: bool, output_nam
         if report.get('errors') or not review_path.exists():
             raise ValueError('Layered candidate requires error-free numerical QA and a recorded VL review.')
         review = json.loads(review_path.read_text(encoding='utf-8'))
+        if report.get('pocket_fixes') and 'pocket_edges' not in review.get('viewed', []):
+            raise ValueError('Review the patched pocket edges before publication.')
         if review.get('decision') != 'pass' or review.get('candidate_sha256') != digest(candidate):
             raise ValueError('VL review does not approve the exact current candidate.')
     final_available(final)

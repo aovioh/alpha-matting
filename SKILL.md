@@ -15,14 +15,15 @@ On Windows, substitute the installed skill path for `<skill>`:
 powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/launch.ps1 exec --profile basic workflow.py start INPUT
 ```
 
-This prepares an owned run in the source parent's `.tmp` and returns background/palette proposals plus a coordinate preview. **View the source**, then follow [production.md](references/production.md) to supply a small recipe, process, review and finish. Normal work does not require reading Python source or constructing the full layered schema. Proposals are numerical evidence; grayscale photos may fit white ink and still require interior protection.
+1. Open the clean source returned by `start` (batch workers use `inspect`). For plain lettering/shapes, run `process --run RUN --source-viewed --flat-reason "what you saw and what must survive"`. For complex layouts, the optional numbered coordinate view proposes editable boxes; use [production.md](references/production.md) for the regional recipe. Check each proposal against the source.
+2. Open `evidence.structure` under `evidence_directory`: source, composites, alpha, overlay and an edge sample. If a critical edge, faint feature or individual subject is too small or absent, open the full evidence or use `details --run RUN --crop X Y W H` at source resolution. After actual review, single-image `decide --run RUN --revision REV --decision pass --notes "observed details" --viewed light dark color alpha region_overlay edge_detail` publishes and cleans. Batch workers add `--worker`; only the coordinator finishes. Use `revise` / `blocked` decisions for defects as described in production.md.
 
 | Source content | Profile |
 | --- | --- |
 | Flat type, logos, limited-color shapes, halftones | `flat`; RGB separation, no MobileSAM |
 | Photo/continuous-tone subject | `subject`; scoped opaque interior and edge |
 | Photo plus lettering or different treatments | `mixed`; subject protection plus scoped inks |
-| Solid surface with corona/smoke/glow | `glow`; separate opaque surface and fading glow |
+| Opaque subject with a fading outer edge or glow | `glow`; separate opaque surface and fading glow |
 | Repeated CT-like slices | `ct`; separate targets, retain interior black |
 | Fine fur/hair/plush | `fur`; transparent base and dedicated matting |
 
@@ -36,9 +37,9 @@ The compact recipe contains profile, a concrete reason based on actual source vi
 
 ## Batch dispatch
 
-For multiple images run `workflow.py batch INPUT1 INPUT2 ...` once, then **immediately dispatch independent images to sub agent（子智能体） workers**. No serial first-image pilot in production; testing a pilot requires an explicit development/testing request. Use up to `min(8, pending images, available native slots)`, within RAM and the shared MobileSAM lock. Use the host's actual agent interface; WorkBuddy dispatch must explicitly say **子智能体**. Do not create user chats or change global concurrency.
+For multiple images run `workflow.py batch-sheet INPUT1 INPUT2 ...` once and view the numbered original pages. Group clearly flat images for one `batch-flat` call and one numbered candidate review. Expand individual sources or edges when a tile is unclear. Immediately dispatch the complex/uncertain IDs to **sub agent（子智能体）** workers; run their work alongside the flat group, with no serial pilot. Use at most eight concurrent workers in total, within host slots and memory. See [batch commands](references/production.md#batch-commands). If two or more jobs need MobileSAM, register those runs together before inference to share a lazy predictor.
 
-The coordinator handles one shared runtime check and batch path/name preflight. Pass each worker the source, assigned run, removal intent, skill path and selected runtime/environment. Workers inspect, process and review their own images; return run, decision and exceptions. They do not initialize dependencies, edit shared code, publish, clean or delegate further. Keep the queue moving if another image needs revisions. The coordinator checks returned status/evidence and calls `finish`; revisit uncertain regions rather than repeating every worker's analysis. If native agents are unavailable, use bounded parallel processes where useful and disclose the fallback.
+Workers handle their own planning, candidate review and local revisions. The coordinator handles shared setup, group decisions, publication and cleanup. If a retained enclosed area might be a genuine hole, use [numbered pocket review](references/production.md#numbered-pocket-review). Never infer approval from its number or from a numerical QA pass.
 
 ## Quality and output contract
 
@@ -57,9 +58,6 @@ Read only what the current exception needs:
 
 - [production.md](references/production.md): normal commands, compact recipes and local revisions.
 - [diagnosis.md](references/diagnosis.md): before revising a visible defect, when regions overlap, or when the method's assumptions are uncertain; reusable source comparison and hypothesis testing, not object-specific recipes.
-- [fur_matting.md](references/fur_matting.md): fur diagnostics or parameter adjustment.
-- [calibration.md](references/calibration.md): difficult colors, mixed-layout pitfalls, original direct RGB CLI.
-- [layered_workflow.md](references/layered_workflow.md): advanced full schema or unsupported regional composition.
 - [runtime.md](references/runtime.md): first setup, portability or failed runtime discovery.
 
 Keep pixel solvers unchanged during ordinary image work. This estimates a cutout from a flattened matte; it does not recover a hidden PSD or guarantee lost original alpha.

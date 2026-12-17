@@ -386,19 +386,19 @@ def inspection_images(rgb, rgba, out, detail):
         draw.text((x+10,y+8),f"Output on RGB{bg} (PNG is transparent)",fill="black")
         tile = fit_preview(composite(im,bg),(cell_w-12,cell_h-36))
         contact.paste(tile,(x+(cell_w-tile.width)//2,y+30))
-    contact.save(out/"preview.png",optimize=True)
+    contact.save(out/"preview.png",compress_level=1)
     box = choose_detail(rgb,rgba[...,3],detail)
     cw,ch = box[2]-box[0],box[3]-box[1]
     scale = min(3,900/max(cw,ch))
     size = (round(cw*scale),round(ch*scale))
     canvas = Image.new("RGB",(size[0]*3,size[1]+28),"#d7dbe0")
     draw = ImageDraw.Draw(canvas)
-    pieces = [Image.fromarray(rgb).crop(box),composite(im,(235,235,235)).crop(box),
-              composite(im,(45,105,115)).crop(box)]
+    pieces = [Image.fromarray(rgb).crop(box),composite(im.crop(box),(235,235,235)),
+              composite(im.crop(box),(45,105,115))]
     for i,(piece,label) in enumerate(zip(pieces,["Original","Light background","Color background"])):
         draw.text((i*size[0]+5,7),label,fill="black")
         canvas.paste(piece.resize(size,Image.Resampling.NEAREST),(i*size[0],28))
-    canvas.save(out/"edge_detail.png",optimize=True)
+    canvas.save(out/"edge_detail.png",compress_level=1)
     return box
 
 
@@ -492,12 +492,12 @@ def main():
     bounds = im.getbbox()
     if bounds is None:
         raise ValueError("No retained foreground; adjust matte/palette before delivering.")
-    im.save(out/"subject.png",optimize=True)
+    im.save(out/"subject.png",compress_level=1)
     pad = int(config["crop_padding"])
     box = (max(0,bounds[0]-pad),max(0,bounds[1]-pad),
            min(im.width,bounds[2]+pad),min(im.height,bounds[3]+pad))
-    im.crop(box).save(out/"subject_cropped.png",optimize=True)
-    Image.fromarray(rgba[...,3]).save(out/"alpha.png",optimize=True)
+    im.crop(box).save(out/"subject_cropped.png",compress_level=1)
+    Image.fromarray(rgba[...,3]).save(out/"alpha.png",compress_level=1)
     detail_box = inspection_images(rgb,rgba,out,args.crop)
     write_json(out/"recipe.json",config)
     with Image.open(out/"subject.png") as check:

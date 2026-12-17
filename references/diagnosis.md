@@ -37,3 +37,12 @@
 > 右侧截断线与处理范围重合，原图此处仍有连续细节；本轮只扩大该范围。截断减少，细节颜色与渐变保留，附近文字未变。
 
 这只是记录结构示例，不是预设结论。实际证据若显示原图本来就有直线边界，结论和操作就应不同。正常通过无需展开所有假设；异常修订说明观察/依据、修改结果和代价即可。看不清就补关键证据，仍无法判断或两次修订未解决就记录具体限制。不要用“已看过”“更干净”“薄边通过”等泛泛评价替代观察，也不要为通过验收编造原因。
+
+
+## Color calibration
+
+Sample pigment from solid interiors and matte from confirmed exterior. Mixed edge pixels underestimate pigment strength. If a thin stroke has no solid center, compare against matching solid strokes. Nearly collinear pigment colors cannot be distinguished from different opacities by a global RGB fit. Scope the alternate pigment locally and compare native-scale details. For a previously cut-out image use the aligned flattened source when possible; hidden RGB at zero alpha is unreliable.
+
+## Fur matting
+
+Use the fur region's `matting` settings. `inner_width` locates reliable interior seeds; an overly wide band can leave haze or no deep core. `outer_width` must include actual strands without reaching unrelated art. Both use oriented source pixels. Inspect the region trimap and the same edge on light and contrasting backgrounds before changing either. Measure optional `background_noise` only on confirmed exterior (max-channel difference in 0..255 units). `solve_long_side`, `max_iterations` and `solver_tolerance` control computation; convergence alone cannot validate a boundary. If strands were already discarded from an RGBA source, prefer its aligned flattened original.
