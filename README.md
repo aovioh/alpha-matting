@@ -2,9 +2,11 @@
 
 **让 Agent 交付生产级抠图。去掉底色，保留细字、细线和主体暗部。**
 
-[![同一张 CT 印花：原图、Adobe Firefly 一键去背景截图、经 Agent 复核的透明成品](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
+**CT 印花实测：HY Flash 用 3 分 05 秒保留了标题、小字和分隔线。**
 
-同一张 CT 印花，这次 Firefly 一键去背景的预览留下了九张切片，标题、注释和分隔线几乎全丢了。右图保留了整张印花的版式和切片内的灰阶，青色是用来检查透明边缘的预览底色。
+[![同一张 CT 印花：原图、Adobe 一键去背景的界面截图、HY Flash 处理后铺在青色底上的透明 PNG](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
+
+中图的一键去背景预览里，标题、小字和分隔线不可见。右图保住了整版图文，但部分切片暗部会透出青色。开发初期，这张图需要 GPT Sol 才能同时保住排版和切片暗部。
 
 Agent 按区域保护主体、清理文字边缘，换底复核后再交付透明 PNG。适合纯色底印花、Logo 和复杂图文。
 
