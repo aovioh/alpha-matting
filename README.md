@@ -1,29 +1,13 @@
 # Solid Background Extractor
 
-用于 Codex 和 WorkBuddy 的去背景 Skill。适合纯色或近纯色底上的文字、Logo、插画和印花图案，能清理抗锯齿边缘残留的底色。对于照片、光晕和毛发等混合内容，按区域处理，并在交付前查看不同底色上的实际效果。
+**让 Agent 交付生产级抠图。去掉底色，保留细字、细线和主体暗部。**
 
-## 安装（Windows）
+[![同一张 CT 印花：原图、Adobe Firefly 一键去背景截图、经 Agent 复核的透明成品](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
 
-1. 在 GitHub 点 **Code → Download ZIP**，解压后将包含 `SKILL.md` 的文件夹命名为 `solid-background-extractor`。请保留整个文件夹，其中包括脚本和随附的 MobileSAM。
-2. 将文件夹放入所用应用的技能目录。Codex 默认使用 `%USERPROFILE%\.codex\skills\`，WorkBuddy 使用 `%USERPROFILE%\.workbuddy\skills\`。安装后在新对话中使用。
-3. 如果没有可用的 Python 环境和依赖，可以在技能目录中打开 PowerShell，运行一次以下命令。安装会先检查已有环境，按需从清华镜像获取 Python 和依赖。后续处理复用该环境，正常运行可离线完成。
+同一张 CT 印花，这次 Firefly 一键去背景的预览留下了九张切片，标题、注释和分隔线几乎全丢了。右图保留了整张印花的版式和切片内的灰阶，青色是用来检查透明边缘的预览底色。
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\launch.ps1 init
-```
+Agent 按区域保护主体、清理文字边缘，换底复核后再交付透明 PNG。适合纯色底印花、Logo 和复杂图文。
 
-## 使用
+**耗时与成本参考：约 10 分钟/张，DeepSeek Flash 约 ¥1/张。** 随图案复杂度和修订次数浮动。
 
-把图片交给 Agent，然后说：
-
-> 帮我把这张图的纯色背景去掉，保留主体内部的暗部，检查文字边缘有没有残留底色。
-
-也可以一次给多张图。简单图可以合批查看，复杂图独立处理；同一批需要 MobileSAM 的任务可以共用一次模型加载。内部疑似镂空可以按编号选取，修补后会重新检查边缘。所有成品都经过视觉审核。
-
-成品保存到原图旁边，命名为 `原文件名transparent.png`（例如 `logo.jpg` → `logotransparent.png`）。四周完全透明的空白会被裁掉，原图和已有成品会保留。
-
-复杂纹理背景通常需要其他方案。扁平图中的主体暗部可能与底色相同，光晕和细毛的透明度也需要根据现有像素估计，适合在浅底和深底上都检查一下。
-
-操作入口见 [SKILL.md](SKILL.md)，批处理和局部修订见 [生产指南](references/production.md)，首次安装与迁移见 [环境说明](references/runtime.md)。
-
-随附的 MobileSAM 源码和权重的出处及许可见 [第三方声明](THIRD_PARTY_NOTICES.txt)。
+[下载 ZIP](https://github.com/aovioh/solid-background-extractor/archive/refs/heads/main.zip)，解压到 Codex 或 WorkBuddy 的技能目录。附上图片，手动调用 `$solid-background-extractor`。首次配置见[安装说明](references/runtime.md)。

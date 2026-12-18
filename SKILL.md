@@ -1,5 +1,6 @@
 ---
 name: solid-background-extractor
+disable-model-invocation: true
 description: "Remove solid or nearly solid backgrounds and matte-colored edge fringes from raster artwork, lettering, logos and mixed layouts. Preserves photo interiors, soft glows and fur using regional processing. Use for 去背景、抠图、去黑底、去白底、清理文字黑边 on a uniform background."
 ---
 

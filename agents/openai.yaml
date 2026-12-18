@@ -3,4 +3,4 @@ interface:
   short_description: "VL分区、MobileSAM主体先验与RGB净边，输出透明 PNG"
   default_prompt: "使用 $solid-background-extractor 的生产入口去掉纯色背景，选择合适方案并审核主体和边缘。"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false
