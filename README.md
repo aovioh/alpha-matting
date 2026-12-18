@@ -1,13 +1,21 @@
 # Solid Background Extractor
 
-**给印花去底，别把小字和细线一起抠掉。**
+一款专为印花抠图做的 Agent 技能。给它一张纯色底的设计稿，拿回一张透明 PNG。
 
-[![CT 印花对比：原图、Adobe 一键去背景预览、当前 Skill 的透明 PNG 换底效果](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
+[![CT 印花对比，左为原图，中为 Adobe Firefly 一键去背景预览，右为当前 Skill 的透明 PNG 换上青底后的效果](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
 
-同一张 CT 印花，中间的 Adobe 预览只看得见九张切片。右边是 Skill **3 分 05 秒**做出的透明 PNG，标题、小字和分隔线都在，部分切片暗部换到青底上还有透色。开发初期，这张图用 GPT Sol 才把排版和暗部都保住。
+**看最下面那五行英文。** 中间的预览里，九张 CT 都在，下面的小字却没了。手里要是没有分层稿，光把这几行字排回原样，就得花不少工夫。
 
-适合纯色底的印花、Logo 和图文排版。Agent 分区抠图，换底检查边缘，再交付透明 PNG。
+右图用了 **3 分 05 秒**。从每幅切片旁的编号到页脚的整段英文，都沿用了原稿。不过，部分切片的暗部仍有透色。
 
-复杂图可以预留 **10 分钟左右**。用 `deepseek-flash`，费用约 **¥1/张**，视修订次数而定。
+白字印在浅色衣服上，边缘哪怕只留一圈黑也很显眼。Agent 会把文字和图案分开抠，换上深浅几种底色，放大检查，再把有问题的地方单独修一遍。
 
-[下载 ZIP](https://github.com/aovioh/solid-background-extractor/archive/refs/heads/main.zip)，解压到 Codex 技能目录。附上图片，输入 `$solid-background-extractor`。[安装说明](references/runtime.md)
+## 试一张
+
+复杂图建议预留 **10 分钟**。用 `deepseek-flash` 约 **1 元一张**，费用随修图次数浮动。
+
+[下载 ZIP](https://github.com/aovioh/solid-background-extractor/archive/refs/heads/main.zip) · [安装说明](references/runtime.md)
+
+装好后，把原图和下面这句话一起发给 Agent。
+
+> $solid-background-extractor 帮我去掉底色，保留整版印花。
