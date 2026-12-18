@@ -1,15 +1,13 @@
 # Solid Background Extractor
 
-**让 Agent 交付生产级抠图。去掉底色，保留细字、细线和主体暗部。**
+**给印花去底，别把小字和细线一起抠掉。**
 
-**CT 印花实测：HY Flash 用 3 分 05 秒保留了标题、小字和分隔线。**
+[![CT 印花对比：原图、Adobe 一键去背景预览、当前 Skill 的透明 PNG 换底效果](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
 
-[![同一张 CT 印花：原图、Adobe 一键去背景的界面截图、HY Flash 处理后铺在青色底上的透明 PNG](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
+同一张 CT 印花，中间的 Adobe 预览只看得见九张切片。右边是 Skill **3 分 05 秒**做出的透明 PNG，标题、小字和分隔线都在，部分切片暗部换到青底上还有透色。开发初期，这张图用 GPT Sol 才把排版和暗部都保住。
 
-中图的一键去背景预览里，标题、小字和分隔线不可见。右图保住了整版图文，但部分切片暗部会透出青色。开发初期，这张图需要 GPT Sol 才能同时保住排版和切片暗部。
+适合纯色底的印花、Logo 和图文排版。Agent 分区抠图，换底检查边缘，再交付透明 PNG。
 
-Agent 按区域保护主体、清理文字边缘，换底复核后再交付透明 PNG。适合纯色底印花、Logo 和复杂图文。
+复杂图可以预留 **10 分钟左右**。用 `deepseek-flash`，费用约 **¥1/张**，视修订次数而定。
 
-**耗时与成本参考：约 10 分钟/张，DeepSeek Flash 约 ¥1/张。** 随图案复杂度和修订次数浮动。
-
-[下载 ZIP](https://github.com/aovioh/solid-background-extractor/archive/refs/heads/main.zip)，解压到 Codex 的技能目录。附上图片，手动调用 `$solid-background-extractor`。首次配置见[安装说明](references/runtime.md)。
+[下载 ZIP](https://github.com/aovioh/solid-background-extractor/archive/refs/heads/main.zip)，解压到 Codex 技能目录。附上图片，输入 `$solid-background-extractor`。[安装说明](references/runtime.md)
