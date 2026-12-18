@@ -1,25 +1,42 @@
 # Solid Background Extractor
 
-**像做化学实验一样，从一张合并了图层的印花稿里，提纯出一层干干净净的透明图案。**
+从纯色背景中提取图案，导出透明 PNG。这个 Agent Skill 会分区处理文字、线稿和图像，清除抗锯齿边缘混入的底色，再换底检查结果。
 
-[![CT 印花去底对比，左为黑底原稿，中为 Adobe Firefly 一键去背景预览，右为当前 Skill 导出的透明 PNG 叠在青绿色衬底上](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
+[![黑底原图、Adobe Firefly 一键去背景预览、当前 Skill 导出的透明 PNG 在青绿色衬底上的效果](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
 
-右图特意垫了一层青绿色。原稿里的黑底退得干不干净，看血管纹路之间的空隙就知道了。中间预览里看不到的编号、分隔线和页脚那五行英文，右图也都保留了下来。
+右图耗时 **3 分 05 秒**。青绿色衬底透过了血管之间的空隙。放大原图对照，切片编号、分隔线和页脚的五行小字都在。
 
-## 白字边上那一圈灰
+## 快速开始
 
-把黑底白字放大看，笔画边缘有一圈深浅不一的灰。删掉它，字就瘦了。留下它，换个浅底又会露出黑边。
+适用于 Windows x64。以 Codex 为例，需使用能查看图片的 Agent。
 
-这圈灰里，白字和黑底已经混在了一起。Agent 会根据两者的颜色，算出每个像素里白色占多少，再把它还原成相应透明度的白。**笔画保留了原来的粗细，黑底却没跟过来。**
+[下载 ZIP](https://github.com/aovioh/solid-background-extractor/archive/refs/heads/main.zip)，解压到下方路径，确保 `SKILL.md` 就在该目录内。
 
-同一张稿里的文字、线条和图像，Agent 会分开处理，换几种底色检查、修边，最后合成一张透明 PNG。
+```text
+%USERPROFILE%\.codex\skills\solid-background-extractor\
+```
 
-## 试一张
+新开对话，附上 JPG 或 PNG，手动调用 Skill。
 
-上面这张印花用了 **3 分 05 秒**。复杂图建议预留 **10 分钟**。用 `deepseek-flash` 处理，费用约 **1 元一张**，视修订次数而定。
+```text
+$solid-background-extractor 去掉背景，保留文字和图案。
+```
 
-[下载 ZIP](https://github.com/aovioh/solid-background-extractor/archive/refs/heads/main.zip) · [安装说明](references/runtime.md)
+输出与原图同目录，如 `artwork.jpg` → `artworktransparent.png`。自动裁掉四周的透明留白，保留原文件。
 
-装好后，把一张纯色底的印花稿和下面这句话一起发给 Agent。
+- **环境**　已内置 MobileSAM 源码和权重。首次运行按需安装 Python 和依赖，后续复用。[环境配置](references/runtime.md)
+- **开销**　复杂图可预留 10 分钟。用 `deepseek-flash` 约 ¥1/张，取决于修订次数。
 
-> $solid-background-extractor 帮我去掉底色，保留整版印花。
+<details>
+<summary>为什么去掉黑底后，白字还会有黑边？</summary>
+
+白字边缘的抗锯齿像素已经混入了黑色。直接删除纯黑像素，这些灰色就会留在笔画周围。
+
+| 边缘像素 | 叠在黑底上 | 叠在白底上 |
+| --- | --- | --- |
+| 原稿中的灰色 `#808080` | 灰色 | 灰色 |
+| 恢复透明度后的白色 `#FFFFFF80` | 灰色 | 白色 |
+
+在这个例子里，脚本根据已知的黑底和白字反推像素的透明度。这样既保留了笔画边缘的平滑过渡，换底后也不会留下一圈灰。
+
+</details>
