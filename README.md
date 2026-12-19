@@ -1,6 +1,6 @@
 # Solid Background Extractor
 
-从纯色背景中提取图案，导出透明 PNG。这个 Agent Skill 会分区处理文字、线稿和图像，清除抗锯齿边缘混入的底色，再换底检查结果。
+从纯色背景中提取图案，得到生产级透明PNG素材。这个 Agent Skill 会分区处理文字、线稿和图像，清除抗锯齿边缘混入的底色，再换底检查结果。
 
 [![黑底原图、Adobe Firefly 一键去背景预览、当前 Skill 导出的透明 PNG 在青绿色衬底上的效果](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
 
