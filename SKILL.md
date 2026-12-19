@@ -1,10 +1,10 @@
 ---
-name: solid-background-extractor
+name: alpha-matting
 disable-model-invocation: true
 description: "Remove solid or nearly solid backgrounds and matte-colored edge fringes from raster artwork, lettering, logos and mixed layouts. Preserves photo interiors, soft glows and fur using regional processing. Use for 去背景、抠图、去黑底、去白底、清理文字黑边 on a uniform background."
 ---
 
-# Solid Background Extractor
+# Alpha Matting
 
 Deliver a transparent PNG with clean RGB and alpha edges, tightly cropped to its nonzero-alpha bounds with no padding or resampling. Internal candidates and review keep the full source canvas; publication automatically trims fully transparent margins on all four sides, retaining even alpha=1 detail. Use the bundled production facade; it assembles plans and manages evidence, revisions and publication. The agent chooses image semantics and actually reviews the pictures.
 

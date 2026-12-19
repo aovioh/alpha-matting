@@ -1,6 +1,6 @@
 # Runtime setup and recovery
 
-解压后，将包含 `SKILL.md` 的完整目录命名为 `solid-background-extractor`。Windows 默认安装目录为 Codex 的 `%USERPROFILE%\.codex\skills\` 或 WorkBuddy 的 `%USERPROFILE%\.workbuddy\skills\`。在新对话中手动调用。
+解压后，将包含 `SKILL.md` 的完整目录命名为 `alpha-matting`。Windows 默认安装目录为 Codex 的 `%USERPROFILE%\.codex\skills\` 或 WorkBuddy 的 `%USERPROFILE%\.workbuddy\skills\`。在新对话中手动调用。
 
 Normal Windows entry points are offline: `scripts/launch.ps1 ensure` selects a compatible environment; `exec` runs a helper with it. The bundled MobileSAM source and weights need no Git or separate download. WorkBuddy can use this skill on a machine without Codex.
 

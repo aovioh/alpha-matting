@@ -1,4 +1,4 @@
-# Solid Background Extractor
+# Alpha Matting
 
 对图案剔除背景（越纯做得越干净），得到生产级透明PNG素材。这个 Agent Skill 会分区处理文字、线稿和图像，清除抗锯齿边缘混入的底色，再换底检查结果。
 
@@ -12,16 +12,16 @@
 
 适用于 Windows x64。以 Codex 为例，需使用能查看图片的 Agent。
 
-[下载 ZIP](https://github.com/aovioh/solid-background-extractor/archive/refs/heads/main.zip)，解压到下方路径，确保 `SKILL.md` 就在该目录内。
+[下载 ZIP](https://github.com/aovioh/alpha-matting/archive/refs/heads/main.zip)，解压到下方路径，确保 `SKILL.md` 就在该目录内。
 
 ```text
-%USERPROFILE%\.codex\skills\solid-background-extractor\
+%USERPROFILE%\.codex\skills\alpha-matting\
 ```
 
 新开对话，附上 JPG 或 PNG，手动调用 Skill。
 
 ```text
-$solid-background-extractor 去掉背景，保留文字和图案。
+$alpha-matting 去掉背景，保留文字和图案。
 ```
 
 输出与原图同目录，如 `artwork.jpg` → `artworktransparent.png`。自动裁掉四周的透明留白，保留原文件。
