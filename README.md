@@ -2,7 +2,7 @@
 
 对图案剔除背景（越纯做得越干净），得到生产级透明PNG素材。这个 Agent Skill 会分区处理文字、线稿和图像，清除抗锯齿边缘混入的底色，再换底检查结果。
 
-[![黑底原图、Adobe Firefly 一键去背景预览、当前 Skill 导出的透明 PNG 在青绿色衬底上的效果](assets/ct-comparison.jpg)](assets/ct-comparison.jpg)
+[![黑底原图、Adobe Firefly 一键去背景预览、当前 Skill 导出的透明 PNG 在青绿色衬底上的效果](assets/ct-detail.jpg)](assets/ct-comparison.jpg)
 
 *不少自动抠图工具能在 10 秒内去掉背景，一些端侧模型也能做到。难的是把多个主体都留下来。图 2 的 Adobe Firefly 预览里，九张切片都在，小字和分隔线却看不到了。本 Skill 先将图像分层，再把切片、文字和线条分别从背景中提取出来。*
 
