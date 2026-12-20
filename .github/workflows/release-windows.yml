@@ -1,0 +1,68 @@
+name: Release Windows x64
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build from the tagged source
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Tag must match Cargo.toml version v$version" }
+          rustup toolchain install 1.95.0 --profile minimal
+          if ($LASTEXITCODE) { throw 'Toolchain installation failed' }
+          cargo +1.95.0 test --locked --release --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { throw 'Tests failed' }
+          cargo +1.95.0 build --locked --release --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { throw 'Build failed' }
+
+      - name: Package and verify Windows x64
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'release-stage'
+          $skill = Join-Path $stage 'alpha-matting'
+          $packageBin = Join-Path $skill 'bin'
+          New-Item -ItemType Directory -Path $packageBin -Force | Out-Null
+          Copy-Item -LiteralPath SKILL.md,agents,references,licenses -Destination $skill -Recurse
+          foreach ($name in @('encoder.onnx','decoder.onnx','onnxruntime.dll','msvcp140.dll','msvcp140_1.dll','vcruntime140.dll','vcruntime140_1.dll')) {
+            Copy-Item -LiteralPath "bin/$name" -Destination $packageBin
+          }
+          Copy-Item -LiteralPath 'target/x86_64-pc-windows-msvc/release/alpha-matting.exe' -Destination $packageBin
+          $zip = 'alpha-matting-windows-x64.zip'
+          Compress-Archive -LiteralPath $skill -DestinationPath $zip
+          $unpacked = Join-Path $env:RUNNER_TEMP 'release-check'
+          Expand-Archive -LiteralPath $zip -DestinationPath $unpacked
+          $exe = Join-Path $unpacked 'alpha-matting/bin/alpha-matting.exe'
+          $result = & $exe recommend 1 0 | ConvertFrom-Json
+          if ($LASTEXITCODE -or $result.pending -ne 1 -or $result.waiting -ne 1 -or $result.subagents -ne 0) { throw 'Packaged CLI smoke test failed' }
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content -LiteralPath SHA256SUMS.txt -Encoding ascii
+          @(
+            "Source commit: $env:GITHUB_SHA"
+            "Build: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          ) | Set-Content -LiteralPath BUILD.txt -Encoding ascii
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag alpha-matting-windows-x64.zip SHA256SUMS.txt BUILD.txt --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag alpha-matting-windows-x64.zip SHA256SUMS.txt BUILD.txt --repo $env:GITHUB_REPOSITORY --verify-tag --title "Alpha Matting $tag (Windows x64)" --notes-file BUILD.txt
+          }
+          if ($LASTEXITCODE) { throw 'Release publication failed' }

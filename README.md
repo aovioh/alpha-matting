@@ -12,7 +12,7 @@
 
 适用于 Windows x64。以 Codex 为例，需使用能查看图片的 Agent。
 
-[下载 ZIP](https://github.com/aovioh/alpha-matting/archive/refs/heads/main.zip)，解压到下方路径，确保 `SKILL.md` 就在该目录内。
+[下载 Windows x64 安装包](https://github.com/aovioh/alpha-matting/releases/latest/download/alpha-matting-windows-x64.zip)，将解压后的 alpha-matting 文件夹放到下方路径，确保 `SKILL.md` 就在该目录内。
 
 ```text
 %USERPROFILE%\.codex\skills\alpha-matting\
