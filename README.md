@@ -26,7 +26,7 @@ $alpha-matting 去掉背景，保留文字和图案。
 
 输出与原图同目录，如 `artwork.jpg` → `artworktransparent.png`。自动裁掉四周的透明留白，保留原文件。
 
-- **环境**　已内置 MobileSAM 源码和权重。首次运行按需安装 Python 和依赖，后续复用。[环境配置](references/runtime.md)
+- **环境**　内置 Rust 程序、MobileSAM ONNX 模型和运行库。解压后可离线运行，无需安装 Python、Git 或 PyTorch。
 - **开销**　复杂图可预留 10 分钟。用 `deepseek-flash` 约 ¥1/张，取决于修订次数。
 
 <details>

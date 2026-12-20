@@ -1,64 +1,40 @@
 ---
 name: alpha-matting
 disable-model-invocation: true
-description: "Remove solid or nearly solid backgrounds and matte-colored edge fringes from raster artwork, lettering, logos and mixed layouts. Preserves photo interiors, soft glows and fur using regional processing. Use for 去背景、抠图、去黑底、去白底、清理文字黑边 on a uniform background."
+description: Windows x64 原生抠图。对纯色或近纯色底的文字、Logo、线稿、照片混排和软边图案做分区去底，视觉审核后输出紧裁透明 PNG。
 ---
 
 # Alpha Matting
 
-Deliver a transparent PNG with clean RGB and alpha edges, tightly cropped to its nonzero-alpha bounds with no padding or resampling. Internal candidates and review keep the full source canvas; publication automatically trims fully transparent margins on all four sides, retaining even alpha=1 detail. Use the bundled production facade; it assembles plans and manages evidence, revisions and publication. The agent chooses image semantics and actually reviews the pictures.
+在源图目录工作。下文 EXE 代表本技能的 `bin/alpha-matting.exe`。本地计算离线运行，不安装环境。不把历史透明成品当输入或答案。输入为原始 JPG/PNG，优先使用 sRGB。区分去除外围背景、去除所有同色像素和修复旧透明图。主体内部同色暗部、文字内孔和低透明度光效要按设计意图分别判断。
 
-## Production entry point
+## 单图
 
-On Windows, substitute the installed skill path for `<skill>`:
-
-```text
-powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/launch.ps1 exec --profile basic workflow.py start INPUT
+1. `EXE start IMAGE`，使用返回的 run（下称 RUN），打开 source 原图。brief 里的底色、颜料和框只作建议。必要时看 coordinate_view；图内坐标均按方向校正后的原尺寸计算。已有透明度或边框不可靠时明确测量底色，不能取全透明位置的隐藏颜色。
+2. 确认平面文字或线稿后可直接 `EXE flat RUN "保留目标和选法依据" --source-viewed`。其他情况按[配方说明](references/production.md)写 RUN/recipe.json，再执行 `EXE process RUN recipe.json --source-viewed`。只填确实观察到的事实。
+3. 在返回的 evidence 目录查看 review.png（上排白、黑、青底，下排 Alpha、原图、选区）和 edge.png。检查每处小字、细线、孔洞、浅色点、暗部和所有独立主体的交界。看不清用 `EXE detail RUN X Y W H`；`EXE details RUN ID` 返回单层和边缘证据。查看实际文件，不能只看数字。
+4. 将当前轮审核写入 RUN/review.json，再 `EXE decide RUN review.json`。仅当确实通过且 status 为 approved，协调者才执行 `EXE finish RUN`。审核记录格式如下，替换版本号和观察。
+```json
+{"revision":1,"decision":"pass","notes":"填写实际检查的部位、保留效果和局限","viewed":["light","dark","color","alpha","region_overlay","edge_detail"]}
 ```
 
-1. Open the clean source returned by `start` (batch workers use `inspect`). For plain lettering/shapes, run `process --run RUN --source-viewed --flat-reason "what you saw and what must survive"`. For complex layouts, the optional numbered coordinate view proposes editable boxes; use [production.md](references/production.md) for the regional recipe. Check each proposal against the source.
-2. Open `evidence.structure` under `evidence_directory`: source, composites, alpha, overlay and an edge sample. If a critical edge, faint feature or individual subject is too small or absent, open the full evidence or use `details --run RUN --crop X Y W H` at source resolution. After actual review, single-image `decide --run RUN --revision REV --decision pass --notes "observed details" --viewed light dark color alpha region_overlay edge_detail` publishes and cleans. Batch workers add `--worker`; only the coordinator finishes. Use `revise` / `blocked` decisions for defects as described in production.md.
+## 选法和修订
 
-| Source content | Profile |
-| --- | --- |
-| Flat type, logos, limited-color shapes, halftones | `flat`; RGB separation, no MobileSAM |
-| Photo/continuous-tone subject | `subject`; scoped opaque interior and edge |
-| Photo plus lettering or different treatments | `mixed`; subject protection plus scoped inks |
-| Opaque subject with a fading outer edge or glow | `glow`; separate opaque surface and fading glow |
-| Repeated CT-like slices | `ct`; separate targets, retain interior black |
-| Fine fur/hair/plush | `fur`; transparent base and dedicated matting |
+| 画面依据 | profile |
+|---|---|
+| 有限颜料、字形、网点 | flat，颜色反算，无 SAM |
+| 连续色调和实心内部 | subject，内部保护、窄边反算 |
+| 文字与其他成分交错 | mixed，单独圈定文字和主体 |
+| 实心表面与渐隐光效 | glow，表面与光效分开求解 |
+| 重复独立的切片 | ct，每个目标各自定位，检查内部灰阶 |
+| 毛发或细碎软边 | fur，透明底和专用求解器 |
 
-The compact recipe contains profile, a concrete reason based on actual source viewing, and subject boxes/points or ink scopes when needed. Scripts fill hashes, dimensions, defaults, version links and review metadata. Do not write a one-off script for ordinary color/threshold/box adjustments. Existing direct engine CLIs remain an advanced fallback.
+区域交错、方法假设不明或审核发现异常时先读[诊断方法](references/diagnosis.md)。区分观察和猜测，同位置对照原图、选区、单层与最终图。框只限定范围，执行顺序不能证明像素归属。SAM 只提供轮廓参考。不要用硬保护掩盖软边缺陷。
 
-## 选择与修订的方法
+出现异常按[局部修订](references/production.md#局部修订)记录 revise 和失败区域，验证原因后只改相关因素。最多修两次。对照改善与损失，未解决用 blocked，不重开任务逃避上限。数值通过不能代替视觉审核。
 
-先从用户意图确定要保留的颜色、结构和透明过渡，再选择能解释这些像素的处理方法。认识物体或选对 profile 还不足以证明选区、色彩假设和合成方式适用。框只是运算范围，框里可能混有不同成分。
+## 批量与交付
 
-发现异常时，先区分**看见的现象**与**推测的原因**。按 [诊断方法](references/diagnosis.md) 对照原图、实际处理范围和同位置的输出，提出可验证的解释，再做有预期的局部修改。验收同时看症状是否改善、原有细节是否受损；“不好看的东西少了”不能单独证明修好了。简单图可直接通过，无需额外诊断报告；异常图用现有 `reason` / review `notes` 简短记录观察、依据及修改代价。
+多图先 `EXE batch-sheet IMAGE1 IMAGE2 ...`，看全部编号原图。确认简单的图用 batch-flat 集中处理、逐项审核。复杂或不确定的图，协调者先查宿主实际剩余空位，执行 `EXE schedule MANIFEST 可用名额 待派ID1 待派ID2 ...`。只为 dispatch 中每个 ID 创建一个 sub agent（子智能体），各自使用对应 RUN 独立 process。子智能体数取 8、待派张数、宿主空位、硬件建议的最小值。与简单组并行，不串行试跑。已在运行的子智能体计入全批 8 个上限。剩余 queue 分轮重新采样和派发。见[批量处理](references/production.md#批量处理)。
 
-## Batch dispatch
-
-For multiple images run `workflow.py batch-sheet INPUT1 INPUT2 ...` once and view the numbered original pages. Group clearly flat images for one `batch-flat` call and one numbered candidate review. Expand individual sources or edges when a tile is unclear. Immediately dispatch the complex/uncertain IDs to **sub agent（子智能体）** workers; run their work alongside the flat group, with no serial pilot. Use at most eight concurrent workers in total, within host slots and memory. See [batch commands](references/production.md#batch-commands). If two or more jobs need MobileSAM, register those runs together before inference to share a lazy predictor.
-
-Workers handle their own planning, candidate review and local revisions. The coordinator handles shared setup, group decisions, publication and cleanup. If a retained enclosed area might be a genuine hole, use [numbered pocket review](references/production.md#numbered-pocket-review). Never infer approval from its number or from a numerical QA pass.
-
-## Quality and output contract
-
-- Distinguish exterior background removal, removal of every occurrence of a color, and repair of an existing cutout. Preserve same-color subject interiors for background removal. An intentional dark plaque/photo is not exterior background. For existing alpha, identify the former matte or use an aligned flattened original; hidden transparent RGB is unreliable.
-- MobileSAM supplies a spatial prior, never final alpha. Keep opaque cores, unknown edge bands, topology and RGB dematting. Fur uses a transparent base and its dedicated solver; glow stays translucent. Do not replace them with opaque protection to conceal defects.
-- Actually view the source and final light/dark/color composites, alpha/region board and enlarged critical edges. Check every caption, letter counters, faint dots, shared-color subject parts and each protected object's boundary. Generate extra crops if automatic evidence misses an important location. Numerical success alone cannot approve an image.
-- Review is attached to the exact candidate hash. A failed numerical check blocks publication. Revise only identified failing regions, at most twice; report unresolved cases honestly. No automatic visual pass.
-- All per-image recipes, copied scripts, masks and evidence stay under the source parent's owned `.tmp/solid-background-<id>` run. Final output is directly beside the source: **`<source stem>transparent.png`**, with fully transparent outer margins trimmed automatically. No source edits, silent overwrites, extra default deliverables or unknown-`.tmp` deletion. `finish` verifies publication and cleans that run after all users have stopped; `discard` cleans an owned rejected run. Cleanup removes `.tmp` itself when empty; if other runs/unknown files remain, preserve them and report the remainder. Keep worker runs until the coordinator is ready.
-- Deliver clickable final PNG links, cleanup status and material limitations. Do not link temporary previews after cleanup. Text files use UTF-8 without BOM.
-
-## Runtime and conditional references
-
-Normal `ensure`/`exec` is offline. Reuse the shared runtime; workers never install. **No Git, cloning, SAM/model downloads or per-image environments.** Only when no compatible runtime exists, the coordinator runs `launch.ps1 init` once: skill-owned portable Python if needed, Tsinghua prebuilt wheels, shared cache and installation lock. A WorkBuddy-only machine needs no Codex. `cpu-py312` is packages, not an interpreter.
-
-Read only what the current exception needs:
-
-- [production.md](references/production.md): normal commands, compact recipes and local revisions.
-- [diagnosis.md](references/diagnosis.md): before revising a visible defect, when regions overlap, or when the method's assumptions are uncertain; reusable source comparison and hypothesis testing, not object-specific recipes.
-- [runtime.md](references/runtime.md): first setup, portability or failed runtime discovery.
-
-Keep pixel solvers unchanged during ordinary image work. This estimates a cutout from a flattened matte; it does not recover a hidden PSD or guarantee lost original alpha.
+不覆盖源图和已有成品。所有临时文件只放各自 RUN。所有使用者退出后再由协调者交付或 discard。成品为源图旁的 原名transparent.png，裁到 Alpha 大于零的范围，不缩放。核对 cleanup，保留未知文件。报告可点击的成品、实际限制和清理结果。
