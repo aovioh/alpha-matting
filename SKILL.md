@@ -1,5 +1,7 @@
 ---
 name: alpha-matting
+display_name: 抠图
+display_name_en: alpha-matting
 disable-model-invocation: true
 description: Windows x64 原生抠图。对纯色或近纯色底的文字、Logo、线稿、照片混排和软边图案做分区去底，视觉审核后输出紧裁透明 PNG。
 ---

@@ -1,5 +1,5 @@
 interface:
-  display_name: "Alpha Matting"
+  display_name: "抠图"
   short_description: "VL分区、MobileSAM主体先验与RGB净边，输出透明 PNG"
   default_prompt: "使用 $alpha-matting 的生产入口去掉纯色背景，选择合适方案并审核主体和边缘。"
 policy:
